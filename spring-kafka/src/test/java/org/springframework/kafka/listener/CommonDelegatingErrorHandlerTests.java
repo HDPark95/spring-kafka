@@ -23,6 +23,7 @@ import java.util.Map;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.kafka.KafkaException;
@@ -144,6 +145,28 @@ public class CommonDelegatingErrorHandlerTests {
 		eh.handleOne(wrap(new IllegalStateException()), mock(ConsumerRecord.class), mock(Consumer.class),
 				mock(MessageListenerContainer.class));
 		verify(one).handleOne(any(), any(), any(), any());
+	}
+
+	@Test
+	void testOnPartitionsAssignedDelegates() {
+		var def = mock(CommonErrorHandler.class);
+		var one = mock(CommonErrorHandler.class);
+		var two = mock(CommonErrorHandler.class);
+		var three = mock(CommonErrorHandler.class);
+		var eh = new CommonDelegatingErrorHandler(def);
+		eh.setErrorHandlers(Map.of(IllegalStateException.class, one, IllegalArgumentException.class, two));
+		eh.addDelegate(RuntimeException.class, three);
+
+		var consumer = mock(Consumer.class);
+		var partitions = Collections.singletonList(new TopicPartition("foo", 0));
+		var publishPause = mock(Runnable.class);
+
+		eh.onPartitionsAssigned(consumer, partitions, publishPause);
+
+		verify(def).onPartitionsAssigned(consumer, partitions, publishPause);
+		verify(one).onPartitionsAssigned(consumer, partitions, publishPause);
+		verify(two).onPartitionsAssigned(consumer, partitions, publishPause);
+		verify(three).onPartitionsAssigned(consumer, partitions, publishPause);
 	}
 
 	@Test
